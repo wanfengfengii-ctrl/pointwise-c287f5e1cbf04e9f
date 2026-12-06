@@ -1,6 +1,7 @@
 from dataclasses import asdict, dataclass
 
 from follow.intake import ReceivedIssue, read_received_issue
+from follow.meeting import check_page_meeting_gates
 from follow.store import append_page_receipt, follow_transaction, list_page_receipts, load_page_receipt, load_session_row
 from rehearsal_api import BusinessError, record_id, text
 
@@ -40,7 +41,9 @@ def claim_page(db, session_id, page):
             raise BusinessError('page_out_of_range', 'The page is outside the selected curtain.', 409)
         if page != session['next_page']:
             raise BusinessError('page_out_of_order', 'Claim the next page in order.', 409)
+        meeting_fields = check_page_meeting_gates(db, session, page)
         receipt = asdict(make_page_receipt(session_id, page, left, right))
+        receipt.update(meeting_fields)
         append_page_receipt(db, session_id, page, receipt)
         return receipt
 

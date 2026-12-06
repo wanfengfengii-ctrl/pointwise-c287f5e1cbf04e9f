@@ -2,6 +2,8 @@ from contextlib import closing
 from dataclasses import asdict
 from functools import partial
 
+from hall_meetings import ensure_meeting_schema as ensure_hall_meeting_schema
+from hall_meetings import get_meeting, post_meeting
 from proof.approval import approve_proof, ensure_approval_schema
 from proof.preview import ensure_preview_schema, preview, read_preview
 from publish.delivery import deliver_issue
@@ -29,6 +31,11 @@ def _dispatch(db, method, parts, body):
         case 'POST', ('issue',):
             fields(body, ('proof_id', 'route', 'request_id'))
             return issue(db, **body)
+        case 'POST', ('meetings',):
+            fields(body, ('meeting_id', 'proof_id', 'sessions', 'candidates'))
+            return post_meeting(db, body)
+        case 'GET', ('meetings', meeting_id):
+            return get_meeting(db, meeting_id)
         case 'GET', ('scenes', scene, 'curtains'):
             return {'curtains': list_curtains(db, scene)}
         case 'GET', ('revisions', number):
@@ -51,6 +58,7 @@ def make_hall_handler(database):
         ensure_preview_schema(db)
         ensure_approval_schema(db)
         ensure_issue_schema(db)
+        ensure_hall_meeting_schema(db)
     return make_json_handler(connect, _dispatch)
 
 

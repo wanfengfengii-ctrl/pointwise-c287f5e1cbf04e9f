@@ -2,6 +2,14 @@ from contextlib import closing
 from functools import partial
 
 from follow.intake import intake, list_received_issues, read_received_issue
+from follow.meeting import (
+    confirm_meeting,
+    ensure_meeting_schema,
+    hold_meeting,
+    peer_meeting_receipt,
+    release_meeting,
+    session_progress,
+)
 from follow.pages import claim_page
 from follow.sessions import open_session
 from follow.store import ensure_follow_schema, open_follow_database
@@ -31,6 +39,19 @@ def _dispatch(db, method, parts, body):
             return close_session(db, **body)
         case 'GET', ('closures', number):
             return read_closure(db, path_id(number, 'closure_id'))
+        case 'POST', ('meetings', 'hold'):
+            fields(body, ('meeting_id', 'proof_id', 'session_id', 'sessions', 'candidates'))
+            return hold_meeting(db, body)
+        case 'POST', ('meetings', 'confirm'):
+            fields(body, ('meeting_id', 'proof_id', 'session_id', 'sessions', 'candidates', 'page'))
+            return confirm_meeting(db, body)
+        case 'POST', ('meetings', 'release'):
+            fields(body, ('meeting_id',))
+            return release_meeting(db, body)
+        case 'GET', ('meetings', 'sessions', session_id):
+            return session_progress(db, session_id)
+        case 'GET', ('meetings', 'receipts', meeting_id, session_id, page):
+            return peer_meeting_receipt(db, meeting_id, session_id, path_id(page, 'page'))
     raise BusinessError('unknown_endpoint', 'The follow endpoint was not found.', 404)
 
 
@@ -39,6 +60,7 @@ def make_follow_handler(database):
     with closing(connect()) as db:
         ensure_follow_schema(db)
         ensure_closure_schema(db)
+        ensure_meeting_schema(db)
     return make_json_handler(connect, _dispatch)
 
 

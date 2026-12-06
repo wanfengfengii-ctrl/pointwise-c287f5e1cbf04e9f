@@ -17,6 +17,15 @@ class BusinessError(Exception):
         self.status = status
 
 
+class PendingResult(Exception):
+    """A resumable business outcome with an exact JSON body and HTTP status."""
+
+    def __init__(self, result, status=202):
+        super().__init__(canonical(result))
+        self.result = result
+        self.status = status
+
+
 def fields(value, required=(), optional=()):
     if not isinstance(value, dict):
         raise BusinessError('invalid_input', 'Expected a JSON object.')
@@ -116,6 +125,9 @@ def make_json_handler(connect, dispatch):
                 body = _request_json(self) if method == 'POST' else None
                 with closing(connect()) as db:
                     result = dispatch(db, method, parts, body)
+            except PendingResult as exc:
+                status = exc.status
+                result = exc.result
             except BusinessError as exc:
                 status = exc.status
                 result = {'error': exc.code, 'message': str(exc)}
